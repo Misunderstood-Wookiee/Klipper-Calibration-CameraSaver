@@ -148,8 +148,15 @@ addresses and service control to work.
    from the local host, configure trusted local access; this plugin does not
    send an API key.
 
-8. While the printer is idle, run `RESTART` from the Klipper console. Confirm
-   Klipper returns to **Ready**. A restart is required after plugin changes.
+8. While the printer is idle, restart the Klipper **service** using
+   Moonraker's service controls or, on a standard installation:
+
+   ```sh
+   sudo systemctl restart klipper
+   ```
+
+   Confirm Klipper returns to **Ready**. A console `RESTART` may leave an older
+   version of the Python plugin loaded.
 
 9. With the printer idle and the webcam running, send this command in the
    Klipper console. It does not move the printer:
@@ -216,8 +223,8 @@ _CALIBRATION_CAMERA_END
 ## Updating and removal
 
 To update, update the repository checkout on the printer, review the changes,
-and restart Klipper while idle. The symlink points into that checkout, so
-removing the checkout breaks the plugin.
+and restart the Klipper service while idle, as in installation step 8. The
+symlink points into that checkout, so removing the checkout breaks the plugin.
 
 To remove the plugin, remove the include from `printer.cfg`, remove the
 `calibration_camera.cfg` section or file, and restart Klipper while idle. Once
