@@ -34,22 +34,28 @@ does **not** require the G-code shell-command extension.
 
 | Tool | Calibration | Commands |
 | --- | --- | --- |
-| Klipper | Z homing without Beacon homing, bed mesh, input shaping and resonance testing | `G28`, `G28.1`, `BED_MESH_CALIBRATE`, `SHAPER_CALIBRATE`, `RESHAPER_CALIBRATE`, `TEST_RESONANCES` |
+| Klipper | Z homing without Beacon or Cartographer homing, bed mesh, input shaping and resonance testing | `G28`, `G28.1`, `BED_MESH_CALIBRATE`, `SHAPER_CALIBRATE`, `RESHAPER_CALIBRATE`, `TEST_RESONANCES` |
 | Beacon | Probe calibration | `BEACON_CALIBRATE`, `BEACON_AUTO_CALIBRATE` |
+| [Cartographer](https://github.com/Cartographer3D/cartographer-klipper) | Probe calibration, backlash estimation and threshold scanning | `CARTOGRAPHER_CALIBRATE`, `CARTOGRAPHER_ESTIMATE_BACKLASH`, `CARTOGRAPHER_THRESHOLD_SCAN` (also `SCANNER_` equivalents) |
 | Shake&Tune | Frequency excitation, axes mapping, belt comparison, shaper calibration and vibrations profile | `EXCITATE_AXIS_AT_FREQ`, `AXES_MAP_CALIBRATION`, `COMPARE_BELTS_RESPONSES`, `AXES_SHAPER_CALIBRATION`, `CREATE_VIBRATIONS_PROFILE` |
 
 `RESHAPER_CALIBRATE` is supported when a configuration renames Klipper's
 `SHAPER_CALIBRATE` command, as FreeDi does. Shake&Tune commands with a leading
 underscore are also supported. X-only or Y-only homing does not pause the
-camera. When Beacon's homing helper is enabled, homing leaves the camera on,
-including Z homing. Bed mesh and the other listed calibrations still pause it.
+camera. Homing also leaves it on when Beacon's homing helper is enabled, or
+when Cartographer is the active probe and `[stepper_z]` uses
+`endstop_pin: probe:z_virtual_endstop`. For Cartographer, this supports the
+legacy `[cartographer]` module and `[scanner]` configured with
+`sensor: cartographer` or `sensor_alt: cartographer`. Bed mesh and the other
+listed calibrations still pause it.
 An explicit print-start camera pause remains in effect until its `END` marker.
 The plugin wraps only listed commands that are registered when Klipper becomes
 ready; installing this plugin does not install those tools or enable other
 calibration commands.
 
-For manual `BEACON_CALIBRATE`, the camera returns while you adjust the nozzle
-and pauses again while `ACCEPT` or `NEXT` performs the measurement.
+For manual `BEACON_CALIBRATE`, `CARTOGRAPHER_CALIBRATE` or
+`SCANNER_CALIBRATE`, the camera returns while you adjust the nozzle and pauses
+again while `ACCEPT` or `NEXT` performs the measurement.
 
 ## Requirements
 
@@ -170,6 +176,7 @@ calibration, put the following markers **around your own calibration commands**
 in your existing start G-code or `PRINT_START` macro:
 
 ```gcode
+; Put your existing G28 homing here, before BEGIN.
 _CALIBRATION_CAMERA_BEGIN
 ; Your existing calibration commands go here.
 _CALIBRATION_CAMERA_END
@@ -177,9 +184,10 @@ _CALIBRATION_CAMERA_END
 ```
 
 > [!IMPORTANT]
-> Keep the markers paired, and put purge and print commands after `END`. Do not
-> place heating or long waits inside the pair unless you want the webcam off for
-> that time. If the service was initially active, `END` waits for it and the
+> Keep the markers paired. Put homing before `BEGIN` to keep the camera on
+> during homing, and put purge and print commands after `END`. Do not place
+> heating or long waits inside the pair unless you want the webcam off for that
+> time. If the service was initially active, `END` waits for it and the
 > snapshot to return before subsequent commands, including purge, run. If it
 > was already inactive, the plugin leaves it inactive. The commands do not
 > perform calibration by themselves.

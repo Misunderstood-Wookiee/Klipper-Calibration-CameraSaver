@@ -57,6 +57,7 @@ class FakePrinter:
         self.gcode = FakeGCode()
         self.state = "standby"
         self.beacon = None
+        self.objects = {}
 
     def get_reactor(self):
         return self.reactor
@@ -71,22 +72,29 @@ class FakePrinter:
             return self
         if name == "beacon":
             return self.beacon
-        raise KeyError(name)
+        return self.objects.get(name, default)
 
     def get_status(self, eventtime):
         return {"state": self.state}
 
 
 class FakeConfig:
-    def __init__(self, printer, options=None):
+    def __init__(self, printer, options=None, sections=None):
         self.printer = printer
         self.options = options or {}
+        self.sections = sections or {}
 
     def get_printer(self):
         return self.printer
 
     def get(self, name, default=None):
         return self.options.get(name, default)
+
+    def has_section(self, name):
+        return name in self.sections
+
+    def getsection(self, name):
+        return FakeConfig(self.printer, self.sections[name])
 
 
 class FakeCommand:
@@ -276,6 +284,151 @@ class CalibrationCameraTests(unittest.TestCase):
         self.printer.gcode.commands["G28"] = lambda gcmd: None
         self.guard.wrap_commands()
         self.printer.gcode.commands["G28"](FakeCommand(Z="0"))
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_cartographer_homing_keeps_camera_on_and_mesh_still_pauses(self, popen):
+        popen.side_effect = self.launch_watchdog
+        cartographer = object()
+        self.printer.objects.update({
+            "cartographer": cartographer,
+            "probe": SimpleNamespace(cartographer=cartographer),
+        })
+        self.guard = camera.CalibrationCamera(FakeConfig(self.printer, sections={
+            "stepper_z": {"endstop_pin": "probe:z_virtual_endstop"},
+        }))
+        self.guard.control = self.control
+        self.printer.gcode.commands["G28"] = lambda gcmd: None
+
+        def calibrate_mesh(gcmd):
+            self.printer.gcode.commands["G28"](FakeCommand(Z="0"))
+            self.assertEqual(self.actions, ["status", "stop"])
+
+        self.printer.gcode.commands["BED_MESH_CALIBRATE"] = calibrate_mesh
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["G28"](FakeCommand())
+        self.assertEqual(self.actions, [])
+        self.printer.gcode.commands["BED_MESH_CALIBRATE"](FakeCommand())
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_cartographer_scanner_homing_keeps_camera_on(self, popen):
+        popen.side_effect = self.launch_watchdog
+        for sensor, sensor_alt in (("cartographer", "scanner"), ("scanner", "cartographer")):
+            with self.subTest(sensor=sensor, sensor_alt=sensor_alt):
+                scanner = SimpleNamespace(sensor=sensor, sensor_alt=sensor_alt)
+                self.printer.objects.update({
+                    "scanner": scanner,
+                    "probe": SimpleNamespace(scanner=scanner),
+                })
+                self.guard = camera.CalibrationCamera(FakeConfig(self.printer, sections={
+                    "stepper_z": {"endstop_pin": "probe:z_virtual_endstop"},
+                }))
+                self.guard.control = self.control
+                self.printer.gcode.commands["G28.1"] = lambda gcmd: None
+                self.guard.wrap_commands()
+                for state in ("standby", "printing"):
+                    self.printer.state = state
+                    self.printer.gcode.commands["G28.1"](FakeCommand(Z="0"))
+                    self.assertEqual(self.actions, [])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_non_cartographer_scanner_still_pauses_for_homing(self, popen):
+        popen.side_effect = self.launch_watchdog
+        scanner = SimpleNamespace(sensor="idm", sensor_alt=None)
+        self.printer.objects.update({
+            "scanner": scanner,
+            "probe": SimpleNamespace(scanner=scanner),
+        })
+        self.guard = camera.CalibrationCamera(FakeConfig(self.printer, sections={
+            "stepper_z": {"endstop_pin": "probe:z_virtual_endstop"},
+        }))
+        self.guard.control = self.control
+        self.printer.gcode.commands["G28"] = lambda gcmd: None
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["G28"](FakeCommand(Z="0"))
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_cartographer_with_physical_endstop_still_pauses_for_homing(self, popen):
+        popen.side_effect = self.launch_watchdog
+        cartographer = object()
+        self.printer.objects.update({
+            "cartographer": cartographer,
+            "probe": SimpleNamespace(cartographer=cartographer),
+        })
+        self.guard = camera.CalibrationCamera(FakeConfig(self.printer, sections={
+            "stepper_z": {"endstop_pin": "mcu:z_endstop"},
+        }))
+        self.guard.control = self.control
+        self.printer.gcode.commands["G28"] = lambda gcmd: None
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["G28"](FakeCommand(Z="0"))
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_manual_cartographer_calibration_pauses_during_final_measurement(self, popen):
+        popen.side_effect = self.launch_watchdog
+        events = []
+
+        def calibrate(gcmd):
+            self.printer.gcode.register_command("ACCEPT", lambda gcmd: events.append("accept"))
+
+        self.printer.gcode.commands["CARTOGRAPHER_CALIBRATE"] = calibrate
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["CARTOGRAPHER_CALIBRATE"](FakeCommand())
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+        self.actions.clear()
+        os.close(self.reader)
+        self.reader = None
+        self.printer.gcode.commands["ACCEPT"](FakeCommand())
+        self.assertEqual(events, ["accept"])
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_scanner_calibration_alias_pauses_camera(self, popen):
+        popen.side_effect = self.launch_watchdog
+        self.printer.objects["scanner"] = SimpleNamespace(
+            sensor="cartographer", sensor_alt="scanner"
+        )
+        self.printer.gcode.commands["SCANNER_CALIBRATE"] = lambda gcmd: None
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["SCANNER_CALIBRATE"](
+            FakeCommand(SKIP_MANUAL_PROBE="1")
+        )
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_manual_scanner_calibration_pauses_on_next(self, popen):
+        popen.side_effect = self.launch_watchdog
+        self.printer.objects["scanner"] = SimpleNamespace(
+            sensor="cartographer", sensor_alt="scanner"
+        )
+        self.printer.gcode.commands["SCANNER_CALIBRATE"] = lambda gcmd: (
+            self.printer.gcode.register_command("NEXT", lambda next_gcmd: None)
+        )
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["SCANNER_CALIBRATE"](FakeCommand())
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+        self.actions.clear()
+        os.close(self.reader)
+        self.reader = None
+        self.printer.gcode.commands["NEXT"](FakeCommand())
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    def test_non_cartographer_scanner_calibration_is_not_wrapped(self):
+        self.printer.objects["scanner"] = SimpleNamespace(sensor="idm", sensor_alt="scanner")
+        self.printer.gcode.commands["SCANNER_CALIBRATE"] = lambda gcmd: None
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["SCANNER_CALIBRATE"](FakeCommand())
+        self.assertEqual(self.actions, [])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_cartographer_threshold_scan_pauses_camera(self, popen):
+        popen.side_effect = self.launch_watchdog
+        self.printer.gcode.commands["CARTOGRAPHER_THRESHOLD_SCAN"] = lambda gcmd: None
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["CARTOGRAPHER_THRESHOLD_SCAN"](FakeCommand())
         self.assertEqual(self.actions, ["status", "stop", "start"])
 
     def test_service_configuration_is_passed_to_subprocesses(self):

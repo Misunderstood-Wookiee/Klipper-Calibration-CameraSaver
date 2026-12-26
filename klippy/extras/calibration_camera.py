@@ -22,6 +22,12 @@ COMMANDS = (
     "G28.1",
     "BEACON_CALIBRATE",
     "BEACON_AUTO_CALIBRATE",
+    "CARTOGRAPHER_CALIBRATE",
+    "CARTOGRAPHER_ESTIMATE_BACKLASH",
+    "CARTOGRAPHER_THRESHOLD_SCAN",
+    "SCANNER_CALIBRATE",
+    "SCANNER_ESTIMATE_BACKLASH",
+    "SCANNER_THRESHOLD_SCAN",
     "BED_MESH_CALIBRATE",
     "SHAPER_CALIBRATE",
     "RESHAPER_CALIBRATE",
@@ -99,6 +105,11 @@ class CalibrationCamera:
         self.reactor = self.printer.get_reactor()
         self.gcode = self.printer.lookup_object("gcode")
         self.service = config.get("service", "crowsnest")
+        self.z_uses_probe = (
+            config.has_section("stepper_z")
+            and config.getsection("stepper_z").get("endstop_pin", None)
+            == "probe:z_virtual_endstop"
+        )
         self.environment = os.environ.copy()
         self.environment.update({
             "CALIBRATION_CAMERA_MOONRAKER_URL": config.get(
@@ -231,7 +242,30 @@ class CalibrationCamera:
 
     def wrap_commands(self):
         for name in COMMANDS:
+            if name.startswith("SCANNER_") and self.cartographer_scanner() is None:
+                continue
             self.wrap_command(name)
+
+    def cartographer_scanner(self):
+        scanner = self.printer.lookup_object("scanner", None)
+        if scanner is not None and "cartographer" in (
+            getattr(scanner, "sensor", None), getattr(scanner, "sensor_alt", None)
+        ):
+            return scanner
+        return None
+
+    def cartographer_homing(self):
+        if not self.z_uses_probe:
+            return False
+        probe = self.printer.lookup_object("probe", None)
+        cartographer = self.printer.lookup_object("cartographer", None)
+        if cartographer is not None and getattr(probe, "cartographer", None) is cartographer:
+            return True
+        scanner = self.cartographer_scanner()
+        return (
+            scanner is not None
+            and getattr(probe, "scanner", None) is scanner
+        )
 
     def wrap_command(self, name):
         previous = self.gcode.register_command(name, None)
@@ -243,13 +277,17 @@ class CalibrationCamera:
                 beacon = self.printer.lookup_object("beacon", None)
                 if beacon is not None and getattr(beacon, "homing_helper", None) is not None:
                     return previous(gcmd)
+                if self.cartographer_homing():
+                    return previous(gcmd)
                 axes = [gcmd.get(axis, None) is not None for axis in "XYZ"]
                 if any(axes) and not axes[2]:
                     return previous(gcmd)
             entered = self.begin()
             try:
                 previous(gcmd)
-                if name == "BEACON_CALIBRATE" and gcmd.get("SKIP_MANUAL_PROBE", None) is None:
+                if (name in ("BEACON_CALIBRATE", "CARTOGRAPHER_CALIBRATE",
+                             "SCANNER_CALIBRATE")
+                        and gcmd.get("SKIP_MANUAL_PROBE", None) is None):
                     self.wrap_command("ACCEPT")
                     self.wrap_command("NEXT")
             finally:
