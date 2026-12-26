@@ -1,14 +1,18 @@
 # Klipper Calibration CameraSaver
 
 [![Plugin Tests](https://github.com/Misunderstood-Wookiee/Klipper-Calibration-CameraSaver/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/Misunderstood-Wookiee/Klipper-Calibration-CameraSaver/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![AI-assisted: GitHub Copilot](https://img.shields.io/badge/AI--assisted-GitHub%20Copilot-blue)](#ai-transparency)
 
 A Klipper/Klippy plugin that temporarily stops a camera service during
 calibration, then starts it again. It uses Moonraker's service-control API; it
 does **not** require the G-code shell-command extension.
 
-The original printer-specific version was physically tested with Klipper,
-Moonraker, Crowsnest and a Beacon probe on one printer. This standalone version
-has not yet been hardware validated.
+> [!WARNING]
+> The original printer-specific version was physically tested with Klipper,
+> Moonraker, Crowsnest and a Beacon probe on one printer. This standalone
+> version has not yet been hardware validated. Keep the printer attended and
+> clear of obstructions when testing operations involving motion.
 
 ## What it does
 
@@ -39,6 +43,10 @@ apart from those two temporary manual-probe commands.
 3. A working snapshot URL accessible from the printer host without interactive
    authentication. The default is `http://127.0.0.1:8080/?action=snapshot`.
 4. SSH access to the printer and permission to edit its Klipper configuration.
+
+> [!WARNING]
+> Stopping the camera service stops all cameras it manages. Do not rely on
+> those cameras for monitoring while the service is stopped.
 
 The example paths below are for a standard installation with Klipper in
 `~/klipper` and configuration in `~/printer_data/config`. Substitute the
@@ -151,11 +159,13 @@ _CALIBRATION_CAMERA_END
 ; Purge and print commands must be after the END marker.
 ```
 
-Keep the markers paired. Do not place heating or long waits inside the pair
-unless you want the webcam off for that time. If the service was initially
-active, `END` waits for it and the snapshot to return before subsequent
-commands, including purge, run. If it was already inactive, the plugin leaves
-it inactive. The commands do not perform calibration by themselves.
+> [!IMPORTANT]
+> Keep the markers paired, and put purge and print commands after `END`. Do not
+> place heating or long waits inside the pair unless you want the webcam off for
+> that time. If the service was initially active, `END` waits for it and the
+> snapshot to return before subsequent commands, including purge, run. If it
+> was already inactive, the plugin leaves it inactive. The commands do not
+> perform calibration by themselves.
 
 ## Troubleshooting
 
@@ -197,3 +207,12 @@ python -m unittest discover -s tests -v
 
 GitHub Actions runs the same tests on Linux when this repository is pushed.
 Mocked tests do not replace testing on a real, safely attended printer.
+
+## AI transparency
+
+GitHub Copilot was used to assist with development and documentation.
+Automated tests do not guarantee safe or correct operation on every printer.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
