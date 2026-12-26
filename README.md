@@ -34,12 +34,9 @@ does **not** require the G-code shell-command extension.
 
 | Tool | Calibration | Commands |
 | --- | --- | --- |
-| Klipper | Z homing (including homing all axes) | `G28`, `G28.1` |
-| Klipper | Bed mesh | `BED_MESH_CALIBRATE` |
-| Klipper | Input shaping and resonance testing | `SHAPER_CALIBRATE`, `TEST_RESONANCES` |
+| Klipper | Z homing (including all axes), bed mesh, input shaping and resonance testing | `G28`, `G28.1`, `BED_MESH_CALIBRATE`, `SHAPER_CALIBRATE`, `TEST_RESONANCES` |
 | Beacon | Probe calibration | `BEACON_CALIBRATE`, `BEACON_AUTO_CALIBRATE` |
-| Shake&Tune | Frequency excitation and axes mapping | `EXCITATE_AXIS_AT_FREQ`, `AXES_MAP_CALIBRATION` |
-| Shake&Tune | Belt comparison, shaper calibration and vibrations profile | `COMPARE_BELTS_RESPONSES`, `AXES_SHAPER_CALIBRATION`, `CREATE_VIBRATIONS_PROFILE` |
+| Shake&Tune | Frequency excitation, axes mapping, belt comparison, shaper calibration and vibrations profile | `EXCITATE_AXIS_AT_FREQ`, `AXES_MAP_CALIBRATION`, `COMPARE_BELTS_RESPONSES`, `AXES_SHAPER_CALIBRATION`, `CREATE_VIBRATIONS_PROFILE` |
 | Other | Reshaper calibration, if installed | `RESHAPER_CALIBRATE` |
 
 Shake&Tune commands with a leading underscore are also supported. X-only or
