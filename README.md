@@ -1,5 +1,7 @@
 # Klipper Calibration CameraSaver
 
+[![Plugin tests](https://github.com/Misunderstood-Wookiee/Klipper-Calibration-CameraSaver/actions/workflows/tests.yml/badge.svg)](https://github.com/Misunderstood-Wookiee/Klipper-Calibration-CameraSaver/actions/workflows/tests.yml)
+
 A Klipper/Klippy plugin that temporarily stops a camera service during
 calibration, then starts it again. It uses Moonraker's service-control API; it
 does **not** require the G-code shell-command extension.
