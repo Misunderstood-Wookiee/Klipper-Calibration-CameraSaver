@@ -34,15 +34,16 @@ does **not** require the G-code shell-command extension.
 
 | Tool | Calibration | Commands |
 | --- | --- | --- |
-| Klipper | Z homing (including all axes), bed mesh, input shaping and resonance testing | `G28`, `G28.1`, `BED_MESH_CALIBRATE`, `SHAPER_CALIBRATE`, `TEST_RESONANCES` |
+| Klipper | Z homing (including all axes), bed mesh, input shaping and resonance testing | `G28`, `G28.1`, `BED_MESH_CALIBRATE`, `SHAPER_CALIBRATE`, `RESHAPER_CALIBRATE`, `TEST_RESONANCES` |
 | Beacon | Probe calibration | `BEACON_CALIBRATE`, `BEACON_AUTO_CALIBRATE` |
 | Shake&Tune | Frequency excitation, axes mapping, belt comparison, shaper calibration and vibrations profile | `EXCITATE_AXIS_AT_FREQ`, `AXES_MAP_CALIBRATION`, `COMPARE_BELTS_RESPONSES`, `AXES_SHAPER_CALIBRATION`, `CREATE_VIBRATIONS_PROFILE` |
-| Other | Reshaper calibration, if installed | `RESHAPER_CALIBRATE` |
 
-Shake&Tune commands with a leading underscore are also supported. X-only or
-Y-only homing does not pause the camera. The plugin wraps only listed commands
-that are registered when Klipper becomes ready; installing this plugin does
-not install those tools or enable other calibration commands.
+`RESHAPER_CALIBRATE` is supported when a configuration renames Klipper's
+`SHAPER_CALIBRATE` command, as FreeDi does. Shake&Tune commands with a leading
+underscore are also supported. X-only or Y-only homing does not pause the
+camera. The plugin wraps only listed commands that are registered when
+Klipper becomes ready; installing this plugin does not install those tools or
+enable other calibration commands.
 
 For manual `BEACON_CALIBRATE`, the camera returns while you adjust the nozzle
 and pauses again while `ACCEPT` or `NEXT` performs the measurement.
