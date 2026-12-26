@@ -7,6 +7,7 @@ import sys
 import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 
@@ -55,6 +56,7 @@ class FakePrinter:
         self.reactor = FakeReactor()
         self.gcode = FakeGCode()
         self.state = "standby"
+        self.beacon = None
 
     def get_reactor(self):
         return self.reactor
@@ -67,6 +69,8 @@ class FakePrinter:
             return self.gcode
         if name == "print_stats":
             return self
+        if name == "beacon":
+            return self.beacon
         raise KeyError(name)
 
     def get_status(self, eventtime):
@@ -230,6 +234,48 @@ class CalibrationCameraTests(unittest.TestCase):
         self.printer.gcode.commands["G28"] = lambda gcmd: None
         self.guard.wrap_commands()
         self.printer.gcode.commands["G28"](FakeCommand())
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_beacon_homing_keeps_camera_on_but_bed_mesh_pauses_it(self, popen):
+        popen.side_effect = self.launch_watchdog
+        self.printer.beacon = SimpleNamespace(homing_helper=object())
+        calls = []
+
+        def home_all(gcmd):
+            calls.append("G28")
+            self.printer.gcode.commands["G28.1"](FakeCommand(Z="0"))
+
+        self.printer.gcode.commands["G28"] = home_all
+        self.printer.gcode.commands["G28.1"] = lambda gcmd: calls.append("G28.1")
+        self.printer.gcode.commands["BED_MESH_CALIBRATE"] = lambda gcmd: calls.append("mesh")
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["G28"](FakeCommand())
+        self.printer.gcode.commands["G28.1"](FakeCommand(Z="0"))
+        self.assertEqual(self.actions, [])
+        self.assertEqual(calls, ["G28", "G28.1", "G28.1"])
+        self.printer.gcode.commands["BED_MESH_CALIBRATE"](FakeCommand())
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_beacon_homing_keeps_explicit_print_start_guard_active(self, popen):
+        popen.side_effect = self.launch_watchdog
+        self.printer.beacon = SimpleNamespace(homing_helper=object())
+        self.printer.gcode.commands["G28"] = lambda gcmd: None
+        self.guard.wrap_commands()
+        self.guard.begin(startup=True)
+        self.printer.gcode.commands["G28"](FakeCommand())
+        self.assertEqual(self.actions, ["status", "stop"])
+        self.guard.end()
+        self.assertEqual(self.actions, ["status", "stop", "start"])
+
+    @patch.object(camera.subprocess, "Popen")
+    def test_beacon_without_homing_helper_still_pauses_for_z_homing(self, popen):
+        popen.side_effect = self.launch_watchdog
+        self.printer.beacon = SimpleNamespace(homing_helper=None)
+        self.printer.gcode.commands["G28"] = lambda gcmd: None
+        self.guard.wrap_commands()
+        self.printer.gcode.commands["G28"](FakeCommand(Z="0"))
         self.assertEqual(self.actions, ["status", "stop", "start"])
 
     def test_service_configuration_is_passed_to_subprocesses(self):

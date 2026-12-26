@@ -240,6 +240,9 @@ class CalibrationCamera:
 
         def wrapped(gcmd):
             if name in ("G28", "G28.1"):
+                beacon = self.printer.lookup_object("beacon", None)
+                if beacon is not None and getattr(beacon, "homing_helper", None) is not None:
+                    return previous(gcmd)
                 axes = [gcmd.get(axis, None) is not None for axis in "XYZ"]
                 if any(axes) and not axes[2]:
                     return previous(gcmd)
