@@ -16,8 +16,9 @@ does **not** require the G-code shell-command extension.
 
 ## What it does
 
-- Pauses an active camera service for Z homing, bed mesh calibration, Klipper
-  resonance tests, Beacon calibration and supported Shake&Tune commands.
+- Pauses an active camera service during the supported calibrations listed
+  below. It controls Crowsnest by default, or another systemd camera service
+  that Moonraker can control.
 - Restores the service after the operation, and waits for a successful webcam
   snapshot before continuing. If the service was already inactive, it leaves
   it inactive.
@@ -29,10 +30,25 @@ does **not** require the G-code shell-command extension.
   fails, a separate watchdog keeps retrying; it cannot guarantee recovery if
   the operating system or Moonraker is unavailable.
 
-Manual `BEACON_CALIBRATE` restores the camera while waiting for the user to
-adjust the nozzle, and pauses it again while `ACCEPT` or `NEXT` performs the
-measurement. Only commands registered when Klipper becomes ready are wrapped,
-apart from those two temporary manual-probe commands.
+### Supported calibrations
+
+| Tool | Calibration | Commands |
+| --- | --- | --- |
+| Klipper | Z homing (including homing all axes) | `G28`, `G28.1` |
+| Klipper | Bed mesh | `BED_MESH_CALIBRATE` |
+| Klipper | Input shaping and resonance testing | `SHAPER_CALIBRATE`, `TEST_RESONANCES` |
+| Beacon | Probe calibration | `BEACON_CALIBRATE`, `BEACON_AUTO_CALIBRATE` |
+| Shake&Tune | Frequency excitation and axes mapping | `EXCITATE_AXIS_AT_FREQ`, `AXES_MAP_CALIBRATION` |
+| Shake&Tune | Belt comparison, shaper calibration and vibrations profile | `COMPARE_BELTS_RESPONSES`, `AXES_SHAPER_CALIBRATION`, `CREATE_VIBRATIONS_PROFILE` |
+| Other | Reshaper calibration, if installed | `RESHAPER_CALIBRATE` |
+
+Shake&Tune commands with a leading underscore are also supported. X-only or
+Y-only homing does not pause the camera. The plugin wraps only listed commands
+that are registered when Klipper becomes ready; installing this plugin does
+not install those tools or enable other calibration commands.
+
+For manual `BEACON_CALIBRATE`, the camera returns while you adjust the nozzle
+and pauses again while `ACCEPT` or `NEXT` performs the measurement.
 
 ## Requirements
 
