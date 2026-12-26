@@ -5,8 +5,9 @@
 [![AI-assisted: GitHub Copilot](https://img.shields.io/badge/AI--assisted-GitHub%20Copilot-blue)](#ai-transparency)
 
 A Klipper/Klippy plugin that temporarily stops a camera service during
-calibration, then starts it again. It uses Moonraker's service-control API; it
-does **not** require the G-code shell-command extension.
+calibration, then starts it again. It uses
+[Moonraker's](https://github.com/Arksine/moonraker) service-control API; it does
+**not** require the G-code shell-command extension.
 
 > [!WARNING]
 > The original printer-specific version was physically tested with Klipper,
@@ -34,16 +35,17 @@ does **not** require the G-code shell-command extension.
 
 | Tool | Calibration | Commands |
 | --- | --- | --- |
-| Klipper | Z homing without Beacon or Cartographer homing, bed mesh, input shaping and resonance testing | `G28`, `G28.1`, `BED_MESH_CALIBRATE`, `SHAPER_CALIBRATE`, `RESHAPER_CALIBRATE`, `TEST_RESONANCES` |
-| Beacon | Probe calibration | `BEACON_CALIBRATE`, `BEACON_AUTO_CALIBRATE` |
+| [Klipper](https://github.com/Klipper3d/klipper) | Z homing without Beacon or Cartographer homing, bed mesh, input shaping and resonance testing | `G28`, `G28.1`, `BED_MESH_CALIBRATE`, `SHAPER_CALIBRATE`, `RESHAPER_CALIBRATE`, `TEST_RESONANCES` |
+| [Beacon](https://github.com/beacon3d/beacon_klipper) | Probe calibration | `BEACON_CALIBRATE`, `BEACON_AUTO_CALIBRATE` |
 | [Cartographer](https://github.com/Cartographer3D/cartographer-klipper) | Probe calibration, backlash estimation and threshold scanning | `CARTOGRAPHER_CALIBRATE`, `CARTOGRAPHER_ESTIMATE_BACKLASH`, `CARTOGRAPHER_THRESHOLD_SCAN` (also `SCANNER_` equivalents) |
-| Shake&Tune | Frequency excitation, axes mapping, belt comparison, shaper calibration and vibrations profile | `EXCITATE_AXIS_AT_FREQ`, `AXES_MAP_CALIBRATION`, `COMPARE_BELTS_RESPONSES`, `AXES_SHAPER_CALIBRATION`, `CREATE_VIBRATIONS_PROFILE` |
+| [Shake&Tune](https://github.com/Frix-x/klippain-shaketune) | Frequency excitation, axes mapping, belt comparison, shaper calibration and vibrations profile | `EXCITATE_AXIS_AT_FREQ`, `AXES_MAP_CALIBRATION`, `COMPARE_BELTS_RESPONSES`, `AXES_SHAPER_CALIBRATION`, `CREATE_VIBRATIONS_PROFILE` |
 
 `RESHAPER_CALIBRATE` is supported when a configuration renames Klipper's
-`SHAPER_CALIBRATE` command, as FreeDi does. Shake&Tune commands with a leading
-underscore are also supported. X-only or Y-only homing does not pause the
-camera. Homing also leaves it on when Beacon's homing helper is enabled, or
-when Cartographer is the active probe and `[stepper_z]` uses
+`SHAPER_CALIBRATE` command, as [FreeDi](https://github.com/Phil1988/FreeDi)
+does. Shake&Tune commands with a leading underscore are also supported. X-only
+or Y-only homing does not pause the camera. Homing also leaves it on when
+Beacon's homing helper is enabled, or when Cartographer is the active probe
+and `[stepper_z]` uses
 `endstop_pin: probe:z_virtual_endstop`. For Cartographer, this supports the
 legacy `[cartographer]` module and `[scanner]` configured with
 `sensor: cartographer` or `sensor_alt: cartographer`. Bed mesh and the other
@@ -61,7 +63,8 @@ again while `ACCEPT` or `NEXT` performs the measurement.
 
 1. A Linux printer host running Klipper with Python 3.9 or newer, Moonraker and
    a configured `[virtual_sdcard]` (which provides Klipper's print state).
-2. A systemd-managed camera service, such as Crowsnest, that Moonraker can
+2. A systemd-managed camera service, such as
+   [Crowsnest](https://github.com/mainsail-crew/crowsnest), that Moonraker can
    control. Stopping the service stops **all** cameras managed by that service.
 3. A working snapshot URL accessible from the printer host without interactive
    authentication. The default is `http://127.0.0.1:8080/?action=snapshot`.
